@@ -1,0 +1,338 @@
+import pandas as pd
+import pulp
+import sys
+import os
+
+'''
+	---- README ----
+- How to use?
+	install required dependencies using: "python -m pip install -r dependencies.txt"
+	usage: "python ShiftOptimizer_1.0.py --mode 1 --canvas path/to/canvas.xlsx -o path/to/output.csv"
+	examples:
+		- "python ShiftOptimizer_1.0.py --canvas april_canvas.xlsx -o april_shifts.csv"
+
+- Shift Priority
+Shift priorities are expressed as an integer in range (0,3):
+	- 0: Lowest Priority with a lower bound of 5 analysts. It does NOT contribute in the object function. Recommended for holidays and weekends.
+	- 1: Low Priority with a lower bound of 4 analysts. It contributes in the object function.
+	- 2: Medium Priority with a lower bound of 6 analysts. It contributes in the object function. Default priority level.
+	- 3: High Priority with a lower bound of 7 analysts. It contributes in the object function.
+
+- Flags:
+	--canvas: set your custom canvas file path
+	-o: set your custom output file path
+	--mode [0,1]: Thera are 2 objective functions available.
+		- 0: Maximize number of days off
+		- 1: Maximize analysts in working days (i.e. priority level != 0). This is the default mode.
+	--time-limit: set time limit for the solver in seconds. Default value is 120 (2 min)
+	--night-alone: enable the model to place a single analyst in a night shift. WARNING! Use with Caution!
+
+'''
+
+# Configuration
+max_working_ratio = (5,7) # each analyst should not work more than 5 out of 7 days
+nights_avoid_last = 4 # last n hired must be paired with a more experienced analyst
+leaves_to_skip_nights = 20 # if an analyst spent too many days on leave it could be hard to fit them in a night shift
+night_multiplier = 10 # This works as a penalty for placing a single analyst in a night shift. The higher the value, the higher the penalty.
+last_month_days = 28 # must be greater or equal than max_working_ratio[1]
+cpath = os.path.dirname(os.path.abspath(sys.argv[0]))+"\\canvas.xlsx"
+opath = "output_shifts.csv"
+# Minimum and maximum resource allocation (min,max)
+days_off_bound = (10,12)
+priority_bounds = [(3,2,3),(2,2,5),(3,3,5),(4,3,5)] # (lower bound ms, lower bound es, upper bound)
+bound_ns = (2,2)
+
+
+def printCSV(names, canvas, output_path):
+	with open(output_path, 'w') as f:
+		f.write(names[0])
+		for n in range(1,len(names)):
+			f.write(','+names[n])
+		f.write('\n')
+		for i in range(last_month_days, len(canvas)):
+			f.write(canvas[i][0])
+			for j in range(1,len(names)):
+				f.write(',')
+				f.write(canvas[i][j])
+			f.write('\n')
+
+def get_canvas(offset, canvas_path):
+	try:
+		data = pd.read_excel(canvas_path)
+	except Exception as e:
+		print("Cannot read canvas file: "+str(e))
+		sys.exit()
+	names = []
+	for n in data.keys()[3:]:
+		names.append(n)
+	plevels = []
+	for i in range(offset, len(data['Priority'])):
+		pl = 2
+		try:
+			pl = int(data['Priority'][i])
+			if not (pl >= 0 and pl < len(priority_bounds)):
+				pl = 2
+		except Exception as e:
+			pl = 2
+		plevels.append(pl)
+	canvas = []
+	for i in range(len(data['Priority'])):
+		row = []
+		for n in names:
+			s = str(data[n][i]).lower()
+			if s == 'ferie' or s == 'leave':
+				row.append('l')
+			elif s == 'r' or s == 'sb': 
+				row.append('sb')
+			elif s == 'sns' or s == 'nsb':
+				row.append('nsb')
+			elif 'ms' in s or 'ss' in s:
+				row.append('ms')
+			elif 'ps' in s or 'es' in s:
+				row.append('es')
+			elif 'ns' in s:
+				row.append('ns')
+			else:
+				row.append('  ')
+		canvas.append(row)
+	return names, plevels, canvas
+
+def day2night(index, offset):
+	slot = (index - offset) // 4
+	return slot + 1
+
+def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, time_limit=120):
+	# Read canvas
+	offset = last_month_days - max_working_ratio[1]
+	names, plevels, canvas = get_canvas(last_month_days, canvas_path)
+	analysts = len(names)
+	tot_days = len(canvas)
+	# Analyze Nights
+	# find Night Shift Offset
+	night_offset = 0
+	for j in range(analysts):
+		if canvas[0][j] == 'ns':
+			for i in range(last_month_days):
+				if canvas[i][j] != 'ns':
+					night_offset = i
+					break
+			break
+	# find number of night shifts required
+	night_slots = (tot_days - night_offset) // 4 + ((tot_days - night_offset) % 4 > 0) # round up
+	night_slots += 1
+	# find first empty night
+	first_night = (last_month_days - night_offset) // 4 + ((last_month_days - night_offset) % 4 > 0)
+	first_night += 1
+	# Define Model
+	solver = pulp.getSolver('PULP_CBC_CMD', timeLimit=time_limit) # The only available solver (for now)
+	model = pulp.LpProblem("Shift", pulp.LpMaximize)
+	# Define variables: a matrix for each shift
+	vMS = pulp.LpVariable.dicts('MorningShifts', (range(offset, tot_days), range(analysts)), 0, 1, 'Binary')
+	vES = pulp.LpVariable.dicts('EveningShifts', (range(offset, tot_days), range(analysts)), 0, 1, 'Binary')
+	vSB = pulp.LpVariable.dicts('ShiftBreak', (range(offset, tot_days), range(analysts)), 0, 1, 'Binary')
+	vNS = pulp.LpVariable.dicts('NightShifts', (range(night_slots), range(analysts)), 0, 1, 'Binary')
+	vL = pulp.LpVariable.dicts('Leave', (range(offset, tot_days), range(analysts)), 0, 1, 'Binary')
+	# Define Objective Function:
+	obj_func = None
+	# Maximize number of days off
+	if mode == 0:
+		for i in range(last_month_days, tot_days):
+			for j in range(analysts):
+				obj_func += vSB[i][j] # equivalent to pulp.LpMinimize the sum vMS[i][j] + vES[i][j] + vNS[i][j]
+	# Maximize analysts in working days (i.e. priority level != 0)
+	elif mode == 1:
+		for i in range(last_month_days, tot_days):
+			if plevels[i - last_month_days] > 0:
+				for j in range(analysts):
+					obj_func += vMS[i][j] + vES[i][j]
+		if night_alone:
+			for i in range(first_night, night_slots):
+				for j in range(analysts):
+					obj_func += night_multiplier * vNS[i][j]
+	# Add Objective Function to Model
+	model += obj_func
+
+	# Constraints Definition
+	# Constraint 1: one shift per day
+	for i in range(last_month_days, tot_days):
+		for j in range(analysts):
+			model += vMS[i][j] + vES[i][j] + vNS[day2night(i,night_offset)][j] + vSB[i][j] + vL[i][j] == 1
+	# Constraint 2: ES cannot be followed by MS
+	for i in range(last_month_days,tot_days-1):
+		for j in range(analysts):
+			model += vES[i][j] + vMS[i+1][j] <= 1
+	# Constraint 3: each shift should satisfy resource allocation constraints
+	for i in range(last_month_days, tot_days):
+		vm = None
+		ve = None
+		for j in range(analysts):
+			vm += vMS[i][j]
+			ve += vES[i][j]
+		p = i - last_month_days
+		# lower bound
+		model += vm >= priority_bounds[plevels[p]][0]
+		model += ve >= priority_bounds[plevels[p]][1]
+		# upper bound
+		model += vm <= priority_bounds[plevels[p]][2]
+		model += ve <= priority_bounds[plevels[p]][2]
+	# night bounds
+	for i in range(first_night, night_slots):
+		vn = None
+		for j in range(analysts):
+			vn += vNS[i][j]
+		if night_alone:
+			model += vn >= 1
+		else:
+			model += vn >= bound_ns[0]
+		model += vn <= bound_ns[1]
+	# Constraint 4: the max_working_ratio should be satisfied for each analyst
+	for j in range(analysts):
+		for i in range(last_month_days, tot_days):
+			v = None
+			for k in range(max_working_ratio[1]):
+				v += vMS[i-k][j] + vES[i-k][j] + vNS[day2night(i-k, night_offset)][j]
+			model += v <= max_working_ratio[0]
+	# Constraint 5: at least 2 consecutive days off
+	for j in range(analysts):
+		for i in range(last_month_days-1, tot_days-1):
+			model += vSB[i][j] - vSB[i-1][j] - vSB[i+1][j] - vL[i-1][j] - vL[i+1][j] <= 0
+			model += vSB[i][j] + vSB[i-1][j] + vSB[i+1][j]  + vSB[i-2][j] <= 3 # at most n consecutive days off
+	# Constraint 6: Fix Vacations and the past
+	fixed = None
+	fixL = None
+	c = 0
+	for i in range(offset,tot_days):
+		for j in range(analysts):
+			s = canvas[i][j]
+			if s == 'sb':
+				fixed += vSB[i][j]
+				c += 1
+			if s == 'ms':
+				fixed += vMS[i][j]
+				c += 1
+			if s == 'es':
+				fixed += vES[i][j]
+				c += 1
+			if s == 'ns':
+				fixed += vNS[day2night(i, night_offset)][j]
+				c += 1
+			if s == 'nsb':
+				fixed += vSB[i][j]
+				c += 1
+			if s == 'l':
+				fixed += vL[i][j]
+				c += 1
+			else:
+				fixL += vL[i][j]
+	model += fixed == c
+	model += fixL == 0 # needed to prevent fake leaves
+	# Contraint 7: set break and morning shifts bounds. This aims to balance the disparities across analysts
+	maxMS = 0
+	for p in plevels:
+		maxMS += priority_bounds[p][2]
+	maxMS = maxMS // analysts
+	for j in range(analysts):
+		sumSBu = None
+		sumSBl = None
+		sumMS = None
+		for i in range(last_month_days, tot_days):
+			sumSBu += vSB[i][j]
+			sumSBl += vSB[i][j] + vL[i][j]
+			sumMS += vMS[i][j]
+		model += sumSBu <= days_off_bound[1]
+		model += sumSBl >= days_off_bound[0]
+		model += sumMS <= maxMS
+	# Constraint 8: every day more analysts in MS than ES
+	for i in range(last_month_days, tot_days):
+		vm = None
+		ve = None
+		for j in range(analysts):
+			vm += vMS[i][j]
+			ve += vES[i][j]
+		model += ve <= vm
+	# Constrain 9: avoid night shift composed by only noobs
+	for i in range(first_night, night_slots):
+		v = None
+		for j in range(analysts - nights_avoid_last):
+			v += vNS[i][j]
+		model += v >= 1
+	# Constraint 10: avoid 2 night shifts close to each other
+	night_skip = ((analysts - nights_avoid_last) // 2) # adaptive night skip
+	for i in range(first_night, night_slots):
+		for j in range(analysts):
+			v = None
+			for k in range(night_skip):
+				v += vNS[i-k][j]
+			model += v <= 1
+	# Constraint 11: set days off before and after night shift
+	for i in range(first_night-1, night_slots):
+		for j in range(analysts):
+			index = night_offset + (i-1)*4
+			model += vSB[index-1][j] + vSB[index-2][j] + vL[index-1][j] + vL[index-2][j] >= 2*vNS[i][j]
+			if index+4 < tot_days: model += vNS[i][j] + vL[index+4][j] <= 1 # the day after a night shift cannot be a leave
+			for k in range(index+4,index+7):
+				if k >= tot_days:
+					break
+				model += vNS[i][j] + vMS[k][j] + vES[k][j] <= 1
+	# Constraint 12: at least one night shift for each analyst
+	end_slot = night_slots
+	if tot_days - last_month_days > 31:
+		end_slot -= 1
+	for j in range(analysts):
+		v = None
+		for i in range(first_night, end_slot):
+			v += leaves_to_skip_nights * vNS[i][j]
+		for i in range(last_month_days, tot_days):
+			v += vL[i][j] # if an analyst spends too many days on leave, they can skip the night shift
+		model += v >= leaves_to_skip_nights
+
+	# Run Solver
+	model.solve(solver)
+	# write to canvas
+	for i in range(first_night-1,night_slots):
+		for j in range(analysts):
+			if vNS[i][j].varValue == 1:
+				index = night_offset + (i-1)*4
+				if index < len(canvas): canvas[index][j] = 'ns'
+				if index+1 < len(canvas): canvas[index+1][j] = 'ns'
+				if index+2 < len(canvas): canvas[index+2][j] = 'ns'
+				if index+3 < len(canvas): canvas[index+3][j] = 'ns'
+				if index+4 < len(canvas): canvas[index+4][j] = 'nsb'
+	for i in range(last_month_days,tot_days):
+		for j in range(analysts):
+			s = ''
+			if vMS[i][j].varValue == 1:
+				s += 'ms'
+			if vES[i][j].varValue == 1:
+				s += 'es'
+			if vSB[i][j].varValue == 1:
+				s += 'sb'
+			if vL[i][j].varValue == 1:
+				s += 'leave'
+			if s != '': canvas[i][j] = s
+	# print result
+	printCSV(names,canvas,output_path)
+
+
+
+if __name__ == "__main__":
+	# command line arguments
+	mode = 1
+	canvas_path = cpath
+	output_path = opath
+	night_alone = False
+	time_limit = 120
+	for i in range(1,len(sys.argv)):
+		if sys.argv[i] == "--mode":
+			mode = int(sys.argv[i+1])
+		if sys.argv[i] == "--canvas":
+			canvas_path = sys.argv[i+1]
+		if sys.argv[i] == "-o":
+			output_path = sys.argv[i+1]
+		if sys.argv[i] == "--time-limit":
+			if sys.argv[i+1].isnumeric():
+				time_limit = int(sys.argv[i+1])
+		if sys.argv[i] == "--night-alone":
+			night_alone = True
+	# start main
+	main(canvas_path, output_path, mode, night_alone, time_limit)
