@@ -7,9 +7,9 @@ import os
 	---- README ----
 - How to use?
 	install required dependencies using: "python -m pip install -r dependencies.txt"
-	usage: "python ShiftOptimizer_1.0.py --mode 1 --canvas path/to/canvas.xlsx -o path/to/output.csv"
+	usage: "python ShiftOptimizer.py --mode 1 --canvas path/to/canvas.xlsx -o path/to/output.csv"
 	examples:
-		- "python ShiftOptimizer_1.0.py --canvas april_canvas.xlsx -o april_shifts.csv"
+		- "python ShiftOptimizer.py --canvas april_canvas.xlsx -o april_shifts.csv"
 
 - Shift Priority
 Shift priorities are expressed as an integer in range (0,3):
