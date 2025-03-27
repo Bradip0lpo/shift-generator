@@ -26,6 +26,11 @@ Shift priorities are expressed as an integer in range (0,3):
 		- 1: Maximize analysts in working days (i.e. priority level != 0). This is the default mode.
 	--time-limit: set time limit for the solver in seconds. Default value is 120 (2 min)
 	--night-alone: enable the model to place a single analyst in a night shift. WARNING! Use with Caution!
+	--no-ms-cap: remove the upper bound to the number of ms shifts an analyst can do. This bound is introduced in order to reduce disparity among analyst but, in some short-staff conditions, it leads to infeasible problems.
+
+
+	---- TODO ----
+- if an analyst has too many leaves, adapt ms cap
 
 '''
 
@@ -101,7 +106,7 @@ def day2night(index, offset):
 	slot = (index - offset) // 4
 	return slot + 1
 
-def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, time_limit=120):
+def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap=True, time_limit=120):
 	# Read canvas
 	offset = last_month_days - max_working_ratio[1]
 	names, plevels, canvas = get_canvas(last_month_days, canvas_path)
@@ -226,23 +231,27 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, time_l
 				fixL += vL[i][j]
 	model += fixed == c
 	model += fixL == 0 # needed to prevent fake leaves
-	# Contraint 7: set break and morning shifts bounds. This aims to balance the disparities across analysts
-	maxMS = 0
-	for p in plevels:
-		maxMS += priority_bounds[p][2]
-	maxMS = maxMS // analysts
+	# Contraint 7: set morning shifts cap. This aims to balance the disparities across analysts
+	if ms_cap:
+		maxMS = 0
+		for p in plevels:
+			maxMS += priority_bounds[p][2]
+		maxMS = maxMS // analysts
+		for j in range(analysts):
+			sumMS = None
+			for i in range(last_month_days, tot_days):
+				sumMS += vMS[i][j]
+			model += sumMS <= maxMS
+	# Constraint 8: set days off bounds
 	for j in range(analysts):
 		sumSBu = None
 		sumSBl = None
-		sumMS = None
-		for i in range(last_month_days, tot_days):
+		for i in range(last_month_days, min(tot_days, last_month_days+30)):
 			sumSBu += vSB[i][j]
 			sumSBl += vSB[i][j] + vL[i][j]
-			sumMS += vMS[i][j]
 		model += sumSBu <= days_off_bound[1]
 		model += sumSBl >= days_off_bound[0]
-		model += sumMS <= maxMS
-	# Constraint 8: every day more analysts in MS than ES
+	# Constraint 9: every day more analysts in MS than ES
 	for i in range(last_month_days, tot_days):
 		vm = None
 		ve = None
@@ -250,13 +259,13 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, time_l
 			vm += vMS[i][j]
 			ve += vES[i][j]
 		model += ve <= vm
-	# Constrain 9: avoid night shift composed by only noobs
+	# Constrain 10: avoid night shift composed by only noobs
 	for i in range(first_night, night_slots):
 		v = None
 		for j in range(analysts - nights_avoid_last):
 			v += vNS[i][j]
 		model += v >= 1
-	# Constraint 10: avoid 2 night shifts close to each other
+	# Constraint 11: avoid 2 night shifts close to each other
 	night_skip = ((analysts - nights_avoid_last) // 2) # adaptive night skip
 	for i in range(first_night, night_slots):
 		for j in range(analysts):
@@ -264,7 +273,7 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, time_l
 			for k in range(night_skip):
 				v += vNS[i-k][j]
 			model += v <= 1
-	# Constraint 11: set days off before and after night shift
+	# Constraint 12: set days off before and after night shift
 	for i in range(first_night-1, night_slots):
 		for j in range(analysts):
 			index = night_offset + (i-1)*4
@@ -274,7 +283,7 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, time_l
 				if k >= tot_days:
 					break
 				model += vNS[i][j] + vMS[k][j] + vES[k][j] <= 1
-	# Constraint 12: at least one night shift for each analyst
+	# Constraint 13: at least one night shift for each analyst
 	end_slot = night_slots
 	if tot_days - last_month_days > 31:
 		end_slot -= 1
@@ -321,6 +330,7 @@ if __name__ == "__main__":
 	canvas_path = cpath
 	output_path = opath
 	night_alone = False
+	ms_cap = True
 	time_limit = 120
 	for i in range(1,len(sys.argv)):
 		if sys.argv[i] == "--mode":
@@ -334,5 +344,7 @@ if __name__ == "__main__":
 				time_limit = int(sys.argv[i+1])
 		if sys.argv[i] == "--night-alone":
 			night_alone = True
+		if sys.argv[i] == "--no-ms-cap":
+			ms_cap = False
 	# start main
-	main(canvas_path, output_path, mode, night_alone, time_limit)
+	main(canvas_path, output_path, mode, night_alone, ms_cap, time_limit)

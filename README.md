@@ -24,3 +24,4 @@ Shift priorities are expressed as an integer in range (0,3):
 	- 1: Maximize analysts in working days (i.e. priority level != 0). This is the default mode.
 * --time-limit: set time limit for the solver in seconds. Default value is 120 (2 min)
 * --night-alone: enable the model to place a single analyst in a night shift. WARNING! Use with Caution!
+* --no-ms-cap: remove the upper bound to the number of ms shifts an analyst can do. This bound is introduced in order to reduce disparity among analyst but, in some short-staff conditions, it leads to infeasible problems.
