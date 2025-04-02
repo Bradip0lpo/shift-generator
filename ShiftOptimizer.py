@@ -11,13 +11,6 @@ import os
 	examples:
 		- "python ShiftOptimizer.py --canvas april_canvas.xlsx -o april_shifts.csv"
 
-- Shift Priority
-Shift priorities are expressed as an integer in range (0,3):
-	- 0: Lowest Priority with a lower bound of 5 analysts. It does NOT contribute in the object function. Recommended for holidays and weekends.
-	- 1: Low Priority with a lower bound of 4 analysts. It contributes in the object function.
-	- 2: Medium Priority with a lower bound of 6 analysts. It contributes in the object function. Default priority level.
-	- 3: High Priority with a lower bound of 7 analysts. It contributes in the object function.
-
 - Flags:
 	--canvas: set your custom canvas file path
 	-o: set your custom output file path
@@ -36,8 +29,8 @@ Shift priorities are expressed as an integer in range (0,3):
 
 # Configuration
 max_working_ratio = (5,7) # each analyst should not work more than 5 out of 7 days
-nights_avoid_last = 4 # last n hired must be paired with a more experienced analyst
-leaves_to_skip_nights = 20 # if an analyst spent too many days on leave it could be hard to fit them in a night shift
+noobs = 3 # every shift should not be composed by only the last n hired.
+leaves_to_skip_nights = 20 # if an analyst spend too many days on leave it could be hard to fit them in a night shift
 night_multiplier = 10 # This works as a penalty for placing a single analyst in a night shift. The higher the value, the higher the penalty.
 last_month_days = 28 # must be greater or equal than max_working_ratio[1]
 cpath = os.path.dirname(os.path.abspath(sys.argv[0]))+"\\canvas.xlsx"
@@ -259,14 +252,22 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap
 			vm += vMS[i][j]
 			ve += vES[i][j]
 		model += ve <= vm
-	# Constrain 10: avoid night shift composed by only noobs
+	# Constrain 10: avoid shifts composed by only noobs
 	for i in range(first_night, night_slots):
 		v = None
-		for j in range(analysts - nights_avoid_last):
+		for j in range(analysts - noobs):
 			v += vNS[i][j]
 		model += v >= 1
+	for i in range(last_month_days, tot_days):
+		vm = None
+		ve = None
+		for j in range(analysts - noobs):
+			vm += vMS[i][j]
+			ve += vES[i][j]
+		model += vm >= 1
+		model += ve >= 1
 	# Constraint 11: avoid 2 night shifts close to each other
-	night_skip = ((analysts - nights_avoid_last) // 2) # adaptive night skip
+	night_skip = ((analysts - noobs) // 2) # adaptive night skip
 	for i in range(first_night, night_slots):
 		for j in range(analysts):
 			v = None
