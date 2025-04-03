@@ -7,7 +7,22 @@
 	- `python ShiftOptimizer.py --canvas examples/april_canvas.xlsx -o test_shifts.csv`
 
 ## How to set up Canvas
-TODO
+**IMPORTANT** Do not fill any cells outside the canvas table, as it would interfere with the number of available analysts or the number of days. Thus making the solution useless.
+
+The canvas is a table containing the information needed to generate efficient shifts.
+An example is available at `example/april_canvas.xlsx`.
+The number of columns and rows varies depending on the number of analysts and days respectively.
+The first column is labeled `Priority` and it is used to define the **Shift Priority** of each day.
+The second and third columns are not assigned, but it is suggested to use them to label the days, thus making the canvas more human readable.
+The next columns are used for analysts, one for each analyst, labeled with their names.
+
+Rows represent days. The first rows should contain the shifts of the last 28 days of the previous month (it is useless to assign a priority to these days).
+Next, a row should be added for each day, assigning priority to it.
+These rows should contain analysts' shift requests and vacations.
+
+It is recommended to add some extra days (suggested 4) at the end of the month to prevent the tool to assign to a night cycle an analyst that goes on vacation on the first days of the next month. This extra days should be discarded from the solution.
+There is no limit to the number of days that can be added, but each extra day will exponentially increase the problem complexity.
+
 
 ## Shift Priority
 Shift priorities are expressed as an integer in range (0,3):
@@ -29,12 +44,14 @@ Shift priorities are expressed as an integer in range (0,3):
 ## Understanding Output Logs
 TODO
 
+If no feasible solution is found, one can try lowering the assigned Shift Priorities or using the `--no-ms-cap` option (if necessary also the `--night-alone` option).
+
 ## Legend
 * **MS**: Morning Shift (7:00 - 15:00)
 * **ES**: Evening Shift (15:00 - 23:00)
 * **NS**: Night Shift (23:00 - 7:00)
 * **SB**: Shift Break i.e. a day off (the best shift)
-* **Leave**: The analyst is on vacation
+* **Leave**: The analyst is on vacation (or no longer employed)
 
 ## Constraints
 Finally, the most interesting section. Here are listed all the constraints that will be met by whatever solution the tool proposes.
