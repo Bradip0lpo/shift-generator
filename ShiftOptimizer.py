@@ -23,6 +23,7 @@ import os
 
 
 	---- TODO ----
+- add new ms cap: maximum number of consecutive ms
 - if an analyst has too many leaves, adapt ms cap
 
 '''
