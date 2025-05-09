@@ -19,19 +19,23 @@ import os
 		- 1: Maximize analysts in working days (i.e. priority level != 0). This is the default mode.
 	--time-limit: set time limit for the solver in seconds. Default value is 120 (2 min)
 	--night-alone: enable the model to place a single analyst in a night shift. WARNING! Use with Caution!
-	--no-ms-cap: remove the upper bound to the number of ms shifts an analyst can do. This bound is introduced in order to reduce disparity among analyst but, in some short-staff conditions, it leads to infeasible problems.
+	--ms-cap [0,1,2]: This bound is introduced in order to reduce disparity among analyst but, in some short-staff conditions, it leads to infeasible problems.
+		- 0: remove the upper bound to the number of ms shifts an analyst can do.
+		- 1: fixed bound
+		- 2: each analyst cannot work more ms shifts than double the amount of es shifts (Default)
+	--night-supply [0,1]: the night availability check is an analysis performed on the canvas before the model creation. It is used to prevent infeasible scenarios on the night shifts allocation.
+		- 0: Disabled
+		- 1: Enabled (Default)
 
 
 	---- TODO ----
-- add new ms cap: maximum number of consecutive ms
-- if an analyst has too many leaves, adapt ms cap
+- new ms cap idea: maximum number of consecutive ms
 
 '''
 
 # Configuration
 max_working_ratio = (5,7) # each analyst should not work more than 5 out of 7 days
 noobs = 3 # every shift should not be composed by only the last n hired.
-leaves_to_skip_nights = 20 # if an analyst spend too many days on leave it could be hard to fit them in a night shift
 night_multiplier = 10 # This works as a penalty for placing a single analyst in a night shift. The higher the value, the higher the penalty.
 last_month_days = 28 # must be greater or equal than max_working_ratio[1]
 cpath = os.path.dirname(os.path.abspath(sys.argv[0]))+"\\canvas.xlsx"
@@ -79,7 +83,7 @@ def get_canvas(offset, canvas_path):
 		row = []
 		for n in names:
 			s = str(data[n][i]).lower()
-			if s == 'ferie' or s == 'leave':
+			if 'ferie' in s or 'leave' in s:
 				row.append('l')
 			elif s == 'r' or s == 'sb': 
 				row.append('sb')
@@ -100,7 +104,27 @@ def day2night(index, offset):
 	slot = (index - offset) // 4
 	return slot + 1
 
-def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap=True, time_limit=120):
+def night_supply(canvas, analysts, night_offset, night_slots, first_night, night_skip):
+	night_available = [True for a in range(analysts)]
+	for j in range(analysts):
+		last_night = 0
+		for i in range(len(canvas) - night_offset):
+			ix = len(canvas) - i - 1
+			if canvas[ix][j] == 'ns':
+				last_night = day2night(ix, night_offset)
+				break
+		for n in range(first_night, night_slots):
+			if n >= last_night + night_skip:
+				night_available[j] = True
+				index = night_offset + (n-1)*4
+				for k in range(5):
+					if index+k < len(canvas) and canvas[index + k][j] != '  ':
+						night_available[j] = False
+				if night_available[j]:
+					break
+	return night_available
+
+def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap=2, nsupply=True, time_limit=120):
 	# Read canvas
 	offset = last_month_days - max_working_ratio[1]
 	names, plevels, canvas = get_canvas(last_month_days, canvas_path)
@@ -122,6 +146,11 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap
 	# find first empty night
 	first_night = (last_month_days - night_offset) // 4 + ((last_month_days - night_offset) % 4 > 0)
 	first_night += 1
+	# check night availability
+	night_skip = ((analysts - noobs) // 2) # adaptive night skip
+	night_available = [True for a in range(analysts)]
+	if nsupply:
+		night_available = night_supply(canvas, analysts, night_offset, night_slots, first_night, night_skip)
 	# Define Model
 	solver = pulp.getSolver('PULP_CBC_CMD', timeLimit=time_limit) # The only available solver (for now)
 	model = pulp.LpProblem("Shift", pulp.LpMaximize)
@@ -223,10 +252,16 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap
 				c += 1
 			else:
 				fixL += vL[i][j]
+	for i in range(night_offset, offset):
+		for j in range(analysts):
+			s = canvas[i][j]
+			if s == 'ns':
+				fixed += vNS[day2night(i, night_offset)][j]
+				c += 1
 	model += fixed == c
 	model += fixL == 0 # needed to prevent fake leaves
 	# Contraint 7: set morning shifts cap. This aims to balance the disparities across analysts
-	if ms_cap:
+	if ms_cap == 1:
 		maxMS = 0
 		for p in plevels:
 			maxMS += priority_bounds[p][2]
@@ -236,6 +271,14 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap
 			for i in range(last_month_days, tot_days):
 				sumMS += vMS[i][j]
 			model += sumMS <= maxMS
+	elif ms_cap == 2:
+		for j in range(analysts):
+			sumMS = None
+			sumES = None
+			for i in range(last_month_days, tot_days):
+				sumMS += vMS[i][j]
+				sumES += vES[i][j]
+			model += sumMS <= 2*sumES
 	# Constraint 8: set days off bounds
 	for j in range(analysts):
 		sumSBu = None
@@ -268,7 +311,6 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap
 		model += vm >= 1
 		model += ve >= 1
 	# Constraint 11: avoid 2 night shifts close to each other
-	night_skip = ((analysts - noobs) // 2) # adaptive night skip
 	for i in range(first_night, night_slots):
 		for j in range(analysts):
 			v = None
@@ -291,14 +333,13 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap
 		end_slot -= 1
 	for j in range(analysts):
 		v = None
-		for i in range(first_night, end_slot):
-			v += leaves_to_skip_nights * vNS[i][j]
-		for i in range(last_month_days, tot_days):
-			v += vL[i][j] # if an analyst spends too many days on leave, they can skip the night shift
-		model += v >= leaves_to_skip_nights
+		if night_available[j]:
+			for i in range(first_night, end_slot):
+				v += vNS[i][j]
+			model += v >= 1
 
 	# Run Solver
-	model.solve(solver)
+	status = model.solve(solver)
 	# write to canvas
 	for i in range(first_night-1,night_slots):
 		for j in range(analysts):
@@ -323,6 +364,13 @@ def main(canvas_path=cpath, output_path=opath, mode=1, night_alone=False, ms_cap
 			if s != '': canvas[i][j] = s
 	# print result
 	printCSV(names,canvas,output_path)
+	# print logs
+	print('\n----------\n')
+	print('Solver Terminated with Status: ' + pulp.LpStatus[status])
+	print('Night Contraint Diabled for:')
+	for j in range(analysts):
+		if not night_available[j]:
+			print(names[j])
 
 
 
@@ -332,7 +380,8 @@ if __name__ == "__main__":
 	canvas_path = cpath
 	output_path = opath
 	night_alone = False
-	ms_cap = True
+	ms_cap = 2
+	nsupply = True
 	time_limit = 120
 	for i in range(1,len(sys.argv)):
 		if sys.argv[i] == "--mode":
@@ -346,7 +395,10 @@ if __name__ == "__main__":
 				time_limit = int(sys.argv[i+1])
 		if sys.argv[i] == "--night-alone":
 			night_alone = True
-		if sys.argv[i] == "--no-ms-cap":
-			ms_cap = False
+		if sys.argv[i] == "--ms-cap":
+			ms_cap = int(sys.argv[i+1])
+		if sys.argv[i] == "--night-supply":
+			if int(sys.argv[i+1]) == 0:
+				nsupply = False
 	# start main
-	main(canvas_path, output_path, mode, night_alone, ms_cap, time_limit)
+	main(canvas_path, output_path, mode, night_alone, ms_cap, nsupply, time_limit)

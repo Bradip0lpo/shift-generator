@@ -10,7 +10,7 @@
 **IMPORTANT** Do not fill any cells outside the canvas table, as it would interfere with the number of available analysts or the number of days. Thus making the solution useless.
 
 The canvas is a table containing the information needed to generate efficient shifts.
-An example is available at `example/april_canvas.xlsx`.
+An example is available at `examples/april_canvas.xlsx`.
 The number of columns and rows varies depending on the number of analysts and days respectively.
 The first column is labeled `Priority` and it is used to define the **Shift Priority** of each day.
 The second and third columns are not assigned, but it is suggested to use them to label the days, thus making the canvas more human readable.
@@ -26,10 +26,10 @@ There is no limit to the number of days that can be added, but each extra day wi
 
 ## Shift Priority
 Shift priorities are expressed as an integer in range (0,3):
-* 0: Lowest Priority with a lower bound of 5 analysts. It does NOT contribute in the object function. Recommended for holidays and weekends.
-* 1: Low Priority with a lower bound of 4 analysts. It contributes in the object function.
-* 2: Medium Priority with a lower bound of 6 analysts. It contributes in the object function. Default priority level.
-* 3: High Priority with a lower bound of 7 analysts. It contributes in the object function.
+* 0: Lowest Priority with a lower bound of 3+2 analysts. It does NOT contribute in the object function. Recommended for holidays and weekends.
+* 1: Low Priority with a lower bound of 2+2 analysts. It contributes in the object function.
+* 2: Medium Priority with a lower bound of 3+3 analysts. It contributes in the object function. Default priority level.
+* 3: High Priority with a lower bound of 4+3 analysts. It contributes in the object function.
 
 ## Flags:
 * `--canvas`: set your custom canvas file path
