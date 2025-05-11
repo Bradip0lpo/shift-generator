@@ -29,6 +29,8 @@ import os
 
 
 	---- TODO ----
+- add 'not' requests (e.g. !MS, !ES,...)
+- add more info in the logs (e.g. night skip, the analyst with fewer days off, ms cap (if == 1))
 - new ms cap idea: maximum number of consecutive ms
 
 '''
