@@ -43,6 +43,14 @@ ms_cap_skip = 0.5
 last_month_days = 28 # must be greater or equal than max_working_ratio[1]
 cpath = os.path.dirname(os.path.abspath(sys.argv[0]))+"\\canvas.xlsx"
 opath = "output_shifts.csv"
+# Define the labels used for each shift, in order: shift break, morning, evening, night, leave, empty
+shift_labels = [['sb','r','sns'],['ms','ss'],['es','ps'],['ns'],['leave','ferie'],['x','']]
+SB = shift_labels[0][0]
+MS = shift_labels[1][0]
+ES = shift_labels[2][0]
+NS = shift_labels[3][0]
+LEAVE = shift_labels[4][0]
+EMPTY = shift_labels[5][0]
 # Minimum and maximum resource allocation (min,max)
 days_off_bound = (11,12)
 priority_bounds = [(3,2,3),(2,2,5),(3,3,5),(4,3,5)] # (lower bound ms, lower bound es, upper bound)
@@ -86,20 +94,18 @@ def get_canvas(offset, canvas_path):
 		row = []
 		for n in names:
 			s = str(data[n][i]).lower()
-			if 'ferie' in s or 'leave' in s:
-				row.append('l')
-			elif s == 'r' or s == 'sb': 
-				row.append('sb')
-			elif s == 'sns' or s == 'nsb':
-				row.append('nsb')
-			elif 'ms' in s or 'ss' in s:
-				row.append('ms')
-			elif 'ps' in s or 'es' in s:
-				row.append('es')
-			elif 'ns' in s:
-				row.append('ns')
+			if any(label in s for label in shift_labels[4]):
+				row.append(LEAVE)
+			elif any(label == s for label in shift_labels[0]):
+				row.append(SB)
+			elif any(label in s for label in shift_labels[1]):
+				row.append(MS)
+			elif any(label in s for label in shift_labels[2]):
+				row.append(ES)
+			elif any(label in s for label in shift_labels[3]):
+				row.append(NS)
 			else:
-				row.append('  ')
+				row.append(EMPTY)
 		canvas.append(row)
 	return names, plevels, canvas
 
@@ -113,7 +119,7 @@ def night_supply(canvas, analysts, night_offset, night_slots, first_night, night
 		last_night = 0
 		for i in range(len(canvas) - night_offset):
 			ix = len(canvas) - i - 1
-			if canvas[ix][j] == 'ns':
+			if canvas[ix][j] == NS:
 				last_night = day2night(ix, night_offset)
 				break
 		end_slot = night_slots
@@ -124,7 +130,7 @@ def night_supply(canvas, analysts, night_offset, night_slots, first_night, night
 				night_available[j] = True
 				index = night_offset + (n-1)*4
 				for k in range(5):
-					if index+k < len(canvas) and canvas[index + k][j] != '  ':
+					if index+k < len(canvas) and canvas[index + k][j] != EMPTY:
 						night_available[j] = False
 				if night_available[j]:
 					break
@@ -140,9 +146,9 @@ def main(canvas_path=cpath, output_path=opath, mode=1, relax_nights=False, ms_ca
 	# find Night Shift Offset
 	night_offset = 0
 	for j in range(analysts):
-		if canvas[0][j] == 'ns':
+		if canvas[0][j] == NS:
 			for i in range(last_month_days):
-				if canvas[i][j] != 'ns':
+				if canvas[i][j] != NS:
 					night_offset = i
 					break
 			break
@@ -243,19 +249,17 @@ def main(canvas_path=cpath, output_path=opath, mode=1, relax_nights=False, ms_ca
 	for i in range(offset, last_month_days):
 		for j in range(analysts):
 			s = canvas[i][j]
-			if s != '  ':
+			if s != EMPTY:
 				past_counter += 1
-			if s == 'sb':
+			if s == SB:
 				fixPast += vSB[i][j]
-			if s == 'ms':
+			if s == MS:
 				fixPast += vMS[i][j]
-			if s == 'es':
+			if s == ES:
 				fixPast += vES[i][j]
-			if s == 'ns':
+			if s == NS:
 				fixPast += vNS[day2night(i, night_offset)][j]
-			if s == 'nsb':
-				fixPast += vSB[i][j]
-			if s == 'l':
+			if s == LEAVE:
 				fixPast += vL[i][j]
 	model += fixPast == past_counter
 	# fix nights
@@ -264,7 +268,7 @@ def main(canvas_path=cpath, output_path=opath, mode=1, relax_nights=False, ms_ca
 	for i in range(night_offset, tot_days):
 		for j in range(analysts):
 			s = canvas[i][j]
-			if s == 'ns':
+			if s == NS:
 				fixNights += vNS[day2night(i, night_offset)][j]
 				night_counter += 1
 	model += fixNights == night_counter
@@ -275,17 +279,17 @@ def main(canvas_path=cpath, output_path=opath, mode=1, relax_nights=False, ms_ca
 		rc = 0
 		for i in range(last_month_days, tot_days):
 			s = canvas[i][j]
-			if s != 'l':
+			if s != LEAVE:
 				fixRequests += vL[i][j] # needed to prevent fake leaves
-			if s != '  ':
+			if s != EMPTY:
 				rc += 1
-			if s == 'sb':
+			if s == SB:
 				fixRequests += vMS[i][j] + vES[i][j] + vNS[day2night(i, night_offset)][j]
-			if s == 'ms':
+			if s == MS:
 				fixRequests += vES[i][j] + vNS[day2night(i, night_offset)][j]
-			if s == 'es':
+			if s == ES:
 				fixRequests += vMS[i][j] + vNS[day2night(i, night_offset)][j]
-			if s == 'l':
+			if s == LEAVE:
 				fixRequests += vSB[i][j] + vMS[i][j] + vES[i][j] + vNS[day2night(i, night_offset)][j]
 		fixedShifts.append(rc)
 	model += fixRequests == 0
@@ -377,27 +381,26 @@ def main(canvas_path=cpath, output_path=opath, mode=1, relax_nights=False, ms_ca
 		for j in range(analysts):
 			if vNS[i][j].varValue == 1:
 				index = night_offset + (i-1)*4
-				if index < len(canvas): canvas[index][j] = 'ns'
-				if index+1 < len(canvas): canvas[index+1][j] = 'ns'
-				if index+2 < len(canvas): canvas[index+2][j] = 'ns'
-				if index+3 < len(canvas): canvas[index+3][j] = 'ns'
-				if index+4 < len(canvas): canvas[index+4][j] = 'nsb'
+				if index < len(canvas): canvas[index][j] = NS
+				if index+1 < len(canvas): canvas[index+1][j] = NS
+				if index+2 < len(canvas): canvas[index+2][j] = NS
+				if index+3 < len(canvas): canvas[index+3][j] = NS
 	for i in range(last_month_days,tot_days):
 		for j in range(analysts):
 			s = ''
 			if vMS[i][j].varValue == 1:
-				s += 'ms'
+				s += MS
 			if vES[i][j].varValue == 1:
-				s += 'es'
+				s += ES
 			if vSB[i][j].varValue == 1:
-				s += 'sb'
+				s += SB
 			if vL[i][j].varValue == 1:
-				s += 'leave'
+				s += LEAVE
 			if s != '': canvas[i][j] = s
 	# print result
 	printCSV(names,canvas,output_path)
 	# print logs
-	print('\n----------\n')
+	print('----------\n')
 	print('Solver Terminated with Status: ' + pulp.LpStatus[status])
 	print('Computed Night Skip: '+str(night_skip))
 	print('Night Contraint Disabled for:')
