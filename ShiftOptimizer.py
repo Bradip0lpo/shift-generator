@@ -353,10 +353,10 @@ def main(canvas_path=cpath, output_path=opath, mode=1, relax_nights=False, ms_ca
 				v += vNS[i-k][j]
 			model += v <= 1
 	# Constraint 12: set days off before and after night shift
-	for i in range(first_night-1, night_slots):
+	for i in range(first_night-2, night_slots):
 		for j in range(analysts):
 			index = night_offset + (i-1)*4
-			model += vSB[index-1][j] + vSB[index-2][j] + vL[index-1][j] + vL[index-2][j] >= 2*vNS[i][j]
+			if index-2 >= offset: model += vSB[index-1][j] + vSB[index-2][j] + vL[index-1][j] + vL[index-2][j] >= 2*vNS[i][j]
 			if index+4 < tot_days: model += vNS[i][j] + vL[index+4][j] <= 1 # the day after a night shift cannot be a leave
 			for k in range(index+4,index+7):
 				if k >= tot_days:
