@@ -172,10 +172,10 @@ class Optimizer:
 
 	# Constraint 8: set days off before and after night shift
 	def _days_off_around_night_shifts(self):
-		for i in range(self.first_night-1, self.night_slots):
+		for i in range(self.first_night-2, self.night_slots):
 			for j in range(self.employees):
 				index = self.night_offset + (i-1)*4
-				self.model += self.vSB[index-1][j] + self.vSB[index-2][j] + self.vL[index-1][j] + self.vL[index-2][j] >= 2*self.vNS[i][j]
+				if index-2 >= self.offset: self.model += self.vSB[index-1][j] + self.vSB[index-2][j] + self.vL[index-1][j] + self.vL[index-2][j] >= 2*self.vNS[i][j]
 				if index+4 < self.tot_days: self.model += self.vNS[i][j] + self.vL[index+4][j] <= 1 # the day after a night shift cannot be a leave
 				for k in range(index+4,index+7):
 					if k >= self.tot_days:
