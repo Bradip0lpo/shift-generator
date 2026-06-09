@@ -5,12 +5,13 @@ import pandas as pd
 
 def parse_args():
 	parser = argparse.ArgumentParser(description="Shift Generator CLI")
-	parser.add_argument("--canvas", type=str, required=True, help="Canvas file path")
-	parser.add_argument("--past", type=str, required=True, help="Past file path")
-	parser.add_argument("--output", type=str, default="shifts_output.csv", help="Output file path")
-	parser.add_argument("--time-limit", type=int, default=120, help="Time limit for the optimization process (in seconds). Default is 120 seconds.")
+	parser.add_argument("--canvas", "-c", type=str, required=True, help="Canvas file path")
+	parser.add_argument("--past", "-p", type=str, required=True, help="Past file path")
+	parser.add_argument("--output", "-o", type=str, default="shifts_output.csv", help="Output file path")
+	parser.add_argument("--time-limit", "-t", type=int, default=120, help="Time limit for the optimization process (in seconds). Default is 120 seconds.")
 	parser.add_argument(
 		"--mode",
+		"-m",
 		type=int,
 		default=1,
 		choices=[0, 1],
