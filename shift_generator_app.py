@@ -18,7 +18,7 @@ def init_session_state():
 
 
 def run_optimizer(canvas_df, past_df):
-	canvas, priorities, past, employees, dates = parse_inputs(canvas_df, past_df)
+	canvas, priorities, past, employees, dates = parse_inputs(canvas_df, past_df, st.session_state.config)
 	optimizer = Optimizer(st.session_state.config)
 	optimizer_input = OptimizerInput(canvas=canvas, priorities=priorities, past_shifts=past)
 	output = optimizer.solve(optimizer_input)
@@ -31,7 +31,7 @@ def color_shifts(val):
 		st.session_state.config.NS: "#3340CF",
 		st.session_state.config.MS: "#FFA429",
 		st.session_state.config.ES: "#B74621",
-		st.session_state.config.SB: "#61C651",
+		st.session_state.config.SB: "#1C8B55",
 		st.session_state.config.LEAVE: "#AA6AAE"
 	}
 	color = colors.get(str(val), "#000000")
@@ -41,6 +41,13 @@ def color_shifts(val):
 		f"font-weight: bold;"
 	)
 
+def blue_gradient(val, vmin, vmax):
+	if pd.isna(val):
+		return ""
+	t = (val - vmin) / (vmax - vmin) if vmax > vmin else 0.5
+	# Dark navy palette
+	blue = int(20 + 180 * t)
+	return (f"background-color: rgb(0, 10, {blue}); color: white")
 
 
 # ----------------------------

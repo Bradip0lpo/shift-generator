@@ -70,7 +70,7 @@ def main():
 	)
 	canvas_df = pd.read_csv(args.canvas)
 	past_df = pd.read_csv(args.past)
-	canvas, priorities, past, employees, dates = parse_inputs(canvas_df, past_df)
+	canvas, priorities, past, employees, dates = parse_inputs(canvas_df, past_df, config)
 	optimizer = Optimizer(config)
 	optimizer_input = OptimizerInput(canvas=canvas, priorities=priorities, past_shifts=past)
 	result = optimizer.solve(optimizer_input, verbose=args.verbose)

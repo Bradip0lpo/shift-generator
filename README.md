@@ -31,7 +31,7 @@ Display all available options: `python shift_generator_cli.py -h`
 
 Common usage:
 ```
-python shift_generator_cli.py --c examples/june_canvas.csv -p examples/may_shifts.csv -o examples/june_shifts.csv
+python shift_generator_cli.py -c examples/june_canvas.csv -p examples/may_shifts.csv -o examples/june_shifts.csv
 ```
 
 
@@ -51,17 +51,17 @@ The CSV file should be structured as follows:
 * One column per employee, using the employee's name as the column header.
 * One row per day.
 * Each cell `(i, j)` contains a two-character shift code (see the Legend) representing the shift assigned to employee `j` on day `i`.
-* Optionally, an unlabeled column may be included to store row labels (e.g. dates).
+* Optionally, a column named "Date" may be included to store row labels.
 
 ### Canvas
 The Canvas contains all information required to generate the new schedule, including employee requests, availability, and day priorities.
 
 The CSV file should be structured as follows:
-* One column per employee, using the employee's name as the column header.
+* One column per employee, using the employee's name as the column header. Employees should be ordered by seniority, with the most senior employees appearing first (leftmost columns). This enables the optimizer to avoid creating shifts staffed exclusively by newly hired employees.
 * One row per day. There is no hard limit on the number of days that can be scheduled. However, the complexity of the optimization problem grows rapidly as the planning horizon increases. For best performance, it is recommended to keep the canvas shorter than **40 days**.
 * Each cell `(i, j)` is either empty or contains a two-character shift code (see the Legend) representing a shift request for employee `j` on day `i`.
 * An additional column named Priority specifying the priority level of each day.
-* Optionally, an unlabeled column may be included to store row labels (e.g. dates).
+* Optionally, a column named "Date" may be included to store row labels.
 
 It is recommended to include at least **4 additional days** beyond the actual scheduling horizon and discard them from the final schedule.
 This provides the optimizer with sufficient visibility near the end of the planning period and helps prevent undesirable edge cases, such as assigning the beginning of a night-shift rotation to an employee who would become unavailable immediately after the scheduling horizon ends.
@@ -81,7 +81,7 @@ The output schedule has the same structure as the Previous Schedule input:
 * One column per employee.
 * One row per day.
 * Each cell `(i, j)` contains a two-character shift code representing the assigned shift.
-* If the canvas included an unlabeled column (e.g. dates), its values are preserved in the output.
+* If the canvas included a "Date" column, its values are preserved in the output.
 
 
 ## Legend
