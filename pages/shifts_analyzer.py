@@ -16,6 +16,8 @@ if st.session_state.result is not None:
 		st.dataframe(st.session_state.result.style.map(color_shifts), width='stretch', height=height)
 
 		estats = employees_stats(st.session_state.result, st.session_state.config)
+		max_len = st.session_state.result.index.astype(str).str.len().max()
+		estats.index.name = "_" * max_len
 		vmax = estats.max().max()
 		st.dataframe(estats.style.map(lambda x: blue_gradient(x, 0, vmax)), width='stretch')
 	

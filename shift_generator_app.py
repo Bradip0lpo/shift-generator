@@ -70,7 +70,10 @@ with left:
 		key="past"
 	)
 
-	if past_csv is not None:
+	if past_csv is None:
+		st.session_state.past_df = None
+
+	if past_csv is not None and st.session_state.past_df is None:
 		st.session_state.past_df = pd.read_csv(past_csv)
 
 	if st.session_state.past_df is not None:
@@ -95,9 +98,11 @@ with right:
 		key="canvas"
 	)
 
-	if canvas_csv is not None:
-		st.session_state.canvas_df = pd.read_csv(canvas_csv)
+	if canvas_csv is None:
+		st.session_state.canvas_df = None
 
+	if canvas_csv is not None and st.session_state.canvas_df is None:
+		st.session_state.canvas_df = pd.read_csv(canvas_csv)
 
 	if st.session_state.canvas_df is not None:
 
@@ -122,7 +127,10 @@ if st.session_state.past_df is not None and st.session_state.canvas_df is not No
 
 			st.session_state.result, output = run_optimizer(st.session_state.canvas_df, st.session_state.past_df)
 
-		st.success("Optimization completed")
+		if output.status == "Optimal":
+			st.success("Optimization Completed")
+		else:
+			st.error(f"Optimization Failed with Status: {output.status}")
 		st.write(f"Model returned with status: {output.status}")
 		st.write(f"Time elapsed: {output.runtime_sec:.2f} seconds")
 		st.write(f"Obtained solution with score: {output.score:.2f}")

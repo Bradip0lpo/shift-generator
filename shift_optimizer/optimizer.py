@@ -29,7 +29,7 @@ class Optimizer:
 	vES: pulp.LpVariable.dicts
 	vSB: pulp.LpVariable.dicts
 	vNS: pulp.LpVariable.dicts
-	vL: pulp.LpVariable.dicts
+	vLV: pulp.LpVariable.dicts
 	# General variables
 	offset: int
 	employees: int
@@ -100,7 +100,7 @@ class Optimizer:
 	def _one_shift_per_day(self):
 		for i in range(self.past_days, self.tot_days):
 			for j in range(self.employees):
-				self.model += self.vMS[i][j] + self.vES[i][j] + self.vNS[self._day2night(i)][j] + self.vSB[i][j] + self.vL[i][j] == 1
+				self.model += self.vMS[i][j] + self.vES[i][j] + self.vNS[self._day2night(i)][j] + self.vSB[i][j] + self.vLV[i][j] == 1
 
 	# Constraint 2: ES cannot be followed by MS
 	def _no_ms_after_es(self):
@@ -141,7 +141,7 @@ class Optimizer:
 			sumSBl = None
 			for i in range(self.past_days, min(self.tot_days, self.past_days+30)):
 				sumSBu += self.vSB[i][j]
-				sumSBl += self.vSB[i][j] + self.vL[i][j] # lower bound counts even Leaves as days off
+				sumSBl += self.vSB[i][j] + self.vLV[i][j] # lower bound counts even Leaves as days off
 			self.model += sumSBu <= self.config.days_off_bound[1]
 			self.model += sumSBl >= self.config.days_off_bound[0]
 
@@ -149,8 +149,24 @@ class Optimizer:
 	def _consecutive_days_off(self):
 		for j in range(self.employees):
 			for i in range(self.past_days-1, self.tot_days-1):
-				self.model += self.vSB[i][j] - self.vSB[i-1][j] - self.vSB[i+1][j] - self.vL[i-1][j] - self.vL[i+1][j] <= 0
+				self.model += self.vSB[i][j] - self.vSB[i-1][j] - self.vSB[i+1][j] - self.vLV[i-1][j] - self.vLV[i+1][j] <= 0
 				self.model += self.vSB[i][j] + self.vSB[i-1][j] + self.vSB[i+1][j]  + self.vSB[i-2][j] <= 3 # at most n consecutive days off
+	def _consecutive_days_off_v2(self):
+		window = 8
+		# initialize auxiliary matrix to identify Consecutive Days Off
+		self.vCD = pulp.LpVariable.dicts('ConsecutiveDaysOff', (range(self.offset+1, self.tot_days), range(self.employees)), 0, 1, 'Binary')
+		for j in range(self.employees):
+			for i in range(self.offset+1, self.tot_days):
+				self.model += self.vCD[i][j] <= self.vSB[i][j] + self.vLV[i][j]
+				self.model += self.vCD[i][j] <= self.vSB[i-1][j] + self.vLV[i-1][j]
+				self.model += self.vCD[i][j] >= self.vSB[i][j] + self.vSB[i-1][j] + self.vLV[i][j] + self.vLV[i-1][j] - 1
+		# apply constraints on Consecutive Days Off frequency
+		for j in range(self.employees):
+			for i in range(self.offset+1 + window, self.tot_days):
+				v = None
+				for k in range(window):
+					v += self.vCD[i-k][j]
+				self.model += v >= 1
 
 	# Constraint 6: the working ratio should be respected for each employee
 	def _working_ratio(self):
@@ -175,8 +191,8 @@ class Optimizer:
 		for i in range(self.first_night-2, self.night_slots):
 			for j in range(self.employees):
 				index = self.night_offset + (i-1)*4
-				if index-2 >= self.offset: self.model += self.vSB[index-1][j] + self.vSB[index-2][j] + self.vL[index-1][j] + self.vL[index-2][j] >= 2*self.vNS[i][j]
-				if index+4 < self.tot_days: self.model += self.vNS[i][j] + self.vL[index+4][j] <= 1 # the day after a night shift cannot be a leave
+				if index-2 >= self.offset: self.model += self.vSB[index-1][j] + self.vSB[index-2][j] + self.vLV[index-1][j] + self.vLV[index-2][j] >= 2*self.vNS[i][j]
+				if index+4 < self.tot_days: self.model += self.vNS[i][j] + self.vLV[index+4][j] <= 1 # the day after a night shift cannot be a leave
 				for k in range(index+4,index+7):
 					if k >= self.tot_days:
 						break
@@ -200,7 +216,7 @@ class Optimizer:
 				if s == self.config.NS:
 					set_past += self.vNS[self._day2night(i)][j]
 				if s == self.config.LEAVE:
-					set_past += self.vL[i][j]
+					set_past += self.vLV[i][j]
 		self.model += set_past == past_counter
 
 	# Constraint 10: place employees requests
@@ -210,7 +226,7 @@ class Optimizer:
 			for i in range(self.past_days, self.tot_days):
 				s = self.canvas[i][j]
 				if s != self.config.LEAVE:
-					set_requests += self.vL[i][j] # needed to prevent fake leaves
+					set_requests += self.vLV[i][j] # needed to prevent fake leaves
 				if s == self.config.SB:
 					set_requests += self.vMS[i][j] + self.vES[i][j] + self.vNS[self._day2night(i)][j]
 				if s == self.config.MS:
@@ -339,7 +355,7 @@ class Optimizer:
 		self.vES = pulp.LpVariable.dicts('EveningShifts', (range(self.offset, self.tot_days), range(self.employees)), 0, 1, 'Binary')
 		self.vSB = pulp.LpVariable.dicts('ShiftBreak', (range(self.offset, self.tot_days), range(self.employees)), 0, 1, 'Binary')
 		self.vNS = pulp.LpVariable.dicts('NightShifts', (range(self.night_slots), range(self.employees)), 0, 1, 'Binary')
-		self.vL = pulp.LpVariable.dicts('Leave', (range(self.offset, self.tot_days), range(self.employees)), 0, 1, 'Binary')
+		self.vLV = pulp.LpVariable.dicts('Leave', (range(self.offset, self.tot_days), range(self.employees)), 0, 1, 'Binary')
 		# Define the Objective Function
 		self._objective_function(self.config.mode)
 		# Apply Constraints
@@ -352,7 +368,7 @@ class Optimizer:
 		# Contraint 4
 		#self._days_off_bounds()
 		# Contraint 5
-		self._consecutive_days_off()
+		self._consecutive_days_off_v2()
 		# Contraint 6
 		self._working_ratio()
 		# Contraint 7
@@ -391,7 +407,7 @@ class Optimizer:
 					s += self.config.ES
 				if self.vSB[i][j].varValue == 1:
 					s += self.config.SB
-				if self.vL[i][j].varValue == 1:
+				if self.vLV[i][j].varValue == 1:
 					s += self.config.LEAVE
 				solution[ii][j] = s
 		return solution

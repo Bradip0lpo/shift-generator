@@ -121,5 +121,4 @@ _objective_function
 * complete this README and Docu
 * improve streamlit UI
 * Add a way to balance days off between employees since the constraint `_days_off_bounds` does not work well.
-* make the `_consecutive_days_off` constaint more permissive: there is no need that all days off come in pairs, it is enough to grantee that 2 consecutive days off happens every x days (i.e. this should be acceptable SB-SB-MS-MS-ES-SB-MS-MS-SB-SB).
 * remove all the assumptions based on the fact that the canvas would be around 30 days long.
