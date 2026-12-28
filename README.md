@@ -220,8 +220,6 @@ Let:
 - $L_{NS}$ be the minimum number of employees required per night-shift slot. When night-shift relaxation is enabled, this lower bound is replaced by $1$:
 - $U_{NS}$ be the maximum number of employees allowed per night-shift slot.
 
-Morning Shift bounds:
-
 $$
 \begin{cases}
 L_{MS}[p_i] \leq \sum_{j \in E} MS_{i,j} \leq U_{MS}[p_i] \\
@@ -232,33 +230,6 @@ $$
 $$
 \forall i \in D_{\text{new}} \quad \forall j \in E \quad \forall n \in N_{\text{new}}
 $$
-
-
-#### Constraint 4: Days-Off Bounds (Disabled)
-
-This constraint limits the number of Shift Break assignments per employee within the first 30 days of the new scheduling horizon.
-
-Let:
-
-- $L_{OFF}$ be the minimum number of days off.
-- $U_{OFF}$ be the maximum number of days off.
-- $D_{30}$ be the set containing the first 30 days of the new scheduling horizon, or all remaining days if the horizon is shorter.
-
-The upper bound counts only Shift Break assignments:
-
-$$
-\sum_{i \in D_{30}} SB_{i,j} \leq U_{OFF}
-$$
-
-The lower bound counts both Shift Break and Leave assignments:
-
-$$
-\sum_{i \in D_{30}}
-\left( SB_{i,j} + LV_{i,j} \right)
-\geq L_{OFF}
-$$
-
-These constraints are currently disabled in the model.
 
 
 #### Constraint 5: Consecutive Days Off
@@ -297,28 +268,14 @@ This variable identifies whether employee $j$ has two consecutive days off, wher
 The following constraints define the auxiliary variable:
 
 $$
-CD_{i,j} \leq SB_{i,j} + LV_{i,j}
-$$
-
-$$
-CD_{i,j} \leq SB_{i-1,j} + LV_{i-1,j}
-$$
-
-$$
-CD_{i,j} \geq
-SB_{i,j} + SB_{i-1,j}
-+ LV_{i,j} + LV_{i-1,j} - 1
-$$
-
-Together with the binary domain of $CD$, these constraints ensure that:
-
-$$
-CD_{i,j} =
 \begin{cases}
-1 & \text{if both days are days off} \\
-0 & \text{otherwise}
+CD_{i,j} \leq SB_{i,j} + LV_{i,j} \\
+CD_{i,j} \leq SB_{i-1,j} + LV_{i-1,j} \\
+CD_{i,j} \geq SB_{i,j} + SB_{i-1,j} + LV_{i,j} + LV_{i-1,j} - 1
 \end{cases}
 $$
+
+Together with the binary domain of $CD$, these constraints ensure that: $CD_{i,j} = 1$ if both days are days off, $CD_{i,j} = 0$ otherwise.
 
 A further constraint requires at least one pair of consecutive days off within every sliding window of eight days.
 
@@ -332,6 +289,7 @@ For every employee and every applicable eight-day window.
 
 This alternative implementation is the version currently enabled in the optimizer.
 
+
 #### Constraint 6: Maximum Working Ratio
 
 The optimizer limits the number of working assignments within a configurable sliding window for each employee.
@@ -339,18 +297,12 @@ The optimizer limits the number of working assignments within a configurable sli
 Let:
 
 - $R_{\max}$ be the maximum number of working days allowed.
-- $W_{\max}$ be the length of the working-ratio window.
+- $W$ be the length of the working-ratio window.
 
 A working assignment includes Morning Shift, Evening Shift, and Night Shift.
 
 $$
-\sum_{k=0}^{W_{\max}-1}
-\left(
-MS_{i-k,j}
-+ ES_{i-k,j}
-+ NS_{n(i-k),j}
-\right)
-\leq R_{\max}
+\sum_{k=0}^{W-1} \left( MS_{i-k,j} + ES_{i-k,j} + NS_{n(i-k),j} \right) \leq R_{\max}
 $$
 
 For every employee and every applicable day in the scheduling horizon.
