@@ -130,7 +130,7 @@ For each employee $j$ and day $i$:
 All decision variables are binary:
 
 $$
-MS_{i,j} \; , \; ES_{i,j} \; , \; SB_{i,j} \; , \; LV_{i,j} \; , \; NS_{n,j} \in \{0,1\}
+MS_{i,j} \, , \  ES_{i,j} \  , \; SB_{i,j} \, , \; LV_{i,j} , \; NS_{n,j} \in \{0,1\}
 $$
 
 
