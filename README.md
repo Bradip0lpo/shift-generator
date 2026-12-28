@@ -193,7 +193,7 @@ $$
 MS_{i,j} + ES_{i,j} + NS_{n(i),j} + SB_{i,j} + LV_{i,j} = 1
 $$
 $$
-\forall i \in D_{\text{new}} \qquad \forall j \in E
+\forall i \in D_{\text{new}} \quad \forall j \in E
 $$
 
 #### Constraint 2: No Morning Shift After an Evening Shift
@@ -224,13 +224,13 @@ Morning Shift bounds:
 
 $$
 \begin{cases}
-L_{MS}[p_i] \leq \sum_{j \in E} MS_{i,j} \leq U_{MS}[p_i]
-L_{ES}[p_i] \leq \sum_{j \in E} ES_{i,j} \leq U_{ES}[p_i]
+L_{MS}[p_i] \leq \sum_{j \in E} MS_{i,j} \leq U_{MS}[p_i] \\
+L_{ES}[p_i] \leq \sum_{j \in E} ES_{i,j} \leq U_{ES}[p_i] \\
 L_{NS} \leq \sum_{j \in E} NS_{n,j} \leq U_{NS}
 \end{cases}
 $$
 $$
-\forall i \in D_{\text{new}} \qquad \forall j \in E \qquad \forall n \in N_{\text{new}}
+\forall i \in D_{\text{new}} \quad \forall j \in E \quad \forall n \in N_{\text{new}}
 $$
 
 
