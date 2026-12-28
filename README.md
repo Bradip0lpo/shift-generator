@@ -193,7 +193,7 @@ $$
 MS_{i,j} + ES_{i,j} + NS_{n(i),j} + SB_{i,j} + LV_{i,j} = 1
 $$
 $$
-\forall i \in D_{\text{new}} \ , \quad \forall j \in E
+\forall i \in D_{\text{new}} \qquad \forall j \in E
 $$
 
 #### Constraint 2: No Morning Shift After an Evening Shift
@@ -203,8 +203,9 @@ An employee assigned to an Evening Shift cannot be assigned to a Morning Shift o
 $$
 ES_{i,j} + MS_{i+1,j} \leq 1
 $$
-
-For every consecutive pair of days in the scheduling horizon and every employee.
+$$
+\forall (i,j) \in D_{\text{new}} \times E
+$$
 
 #### Constraint 3: Resource Allocation Bounds
 
@@ -216,47 +217,22 @@ Let:
 - $U_{MS}[p]$ be the maximum number of employees allowed for a Morning Shift at priority level $p$.
 - $L_{ES}[p]$ be the minimum number of employees required for an Evening Shift at priority level $p$.
 - $U_{ES}[p]$ be the maximum number of employees allowed for an Evening Shift at priority level $p$.
+- $L_{NS}$ be the minimum number of employees required per night-shift slot. When night-shift relaxation is enabled, this lower bound is replaced by $1$:
+- $U_{NS}$ be the maximum number of employees allowed per night-shift slot.
 
 Morning Shift bounds:
 
 $$
-L_{MS}[p_i] \leq
-\sum_{j \in E} MS_{i,j}
-\leq U_{MS}[p_i]
+\begin{cases}
+L_{MS}[p_i] \leq \sum_{j \in E} MS_{i,j} \leq U_{MS}[p_i]
+L_{ES}[p_i] \leq \sum_{j \in E} ES_{i,j} \leq U_{ES}[p_i]
+L_{NS} \leq \sum_{j \in E} NS_{n,j} \leq U_{NS}
+\end{cases}
+$$
+$$
+\forall i \in D_{\text{new}} \qquad \forall j \in E \qquad \forall n \in N_{\text{new}}
 $$
 
-Evening Shift bounds:
-
-$$
-L_{ES}[p_i] \leq
-\sum_{j \in E} ES_{i,j}
-\leq U_{ES}[p_i]
-$$
-
-Night-shift resource allocation is controlled by separate bounds.
-
-Let:
-
-- $L_{NS}$ be the minimum number of employees required per night-shift slot.
-- $U_{NS}$ be the maximum number of employees allowed per night-shift slot.
-
-For every new night-shift slot:
-
-$$
-L_{NS} \leq
-\sum_{j \in E} NS_{n,j}
-\leq U_{NS}
-$$
-
-When night-shift relaxation is enabled, the lower bound is replaced by $1$:
-
-$$
-1 \leq
-\sum_{j \in E} NS_{n,j}
-\leq U_{NS}
-$$
-
-This allows the optimizer to reduce night-shift staffing while ensuring that every required night-shift slot has at least one assigned employee.
 
 #### Constraint 4: Days-Off Bounds (Disabled)
 
