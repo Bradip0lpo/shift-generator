@@ -96,10 +96,41 @@ The shift labels shown below are the default values and can be customized from t
 | **LV** | Vacation / unavailable for scheduling |
 
 
-## Defined Constraints
+## Mathematical Model
+
+The following notation is used throughout the mathematical formulation.
+
+Symbol | Description
+i | Calendar-day index
+j | Employee index
+k | Relative-day index
+n | Night-shift rotation slot
+I | Set of all calendar days considered by the model
+I_F | Set of days belonging to the scheduling horizon
+I_P | Set of historical days
+J | Set of employees
+N | Set of night-shift rotation slots
+T | Total number of days, including historical days
+P | Number of historical days
+M | Number of employees
+R | Maximum working-window length
+N_0 | Number of newly hired employees
+o | Night-shift rotation offset
+n(i) | Night-shift slot associated with calendar day i
+K | Minimum spacing between night-shift slots
+
+
+\[
+x^{MS}_{i,j},
+x^{ES}_{i,j},
+x^{NS}_{n,j},
+x^{SB}_{i,j},
+x^{LV}_{i,j}
+\in \{0,1\}
+\]
+
 
 _objective_function
-
 
 * _one_shift_per_day
 * _no_ms_after_es
