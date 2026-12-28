@@ -98,6 +98,120 @@ The shift labels shown below are the default values and can be customized from t
 
 ## Mathematical Model
 
+The Shift Generator problem is formulated as a Binary Linear Programming (BLP) problem.
+
+The objective is to assign shifts to employees over a given planning horizon while satisfying operational requirements, employee requests, scheduling rules, and resource allocation constraints.
+
+The model is implemented using PuLP and solved using the CBC solver.
+
+### 1. Sets and Indices
+
+Let:
+
+- $i \in D$ be an index representing a day.
+- $j \in E$ be an index representing an employee.
+- $n \in N$ be an index representing a night-shift slot.
+- $p_i$ be the priority level assigned to day $i$.
+
+Where:
+
+- $D$ is the set of days in the scheduling horizon, including historical days required for boundary constraints.
+- $E$ is the set of employees.
+- $N$ is the set of night-shift slots.
+- $D_{\text{new}}$ is the set of days for which a new schedule must be generated.
+- $E_{\text{senior}}$ is the set of employees considered sufficiently experienced, excluding the `noobs` least senior employees.
+
+### 2. Decision Variables
+
+The model uses binary decision variables to represent shift assignments.
+
+For each employee $j$ and day $i$:
+
+- $MS_{i,j} = 1$ if employee $j$ is assigned a Morning Shift (MS) on day $i$; otherwise $0$.
+- $ES_{i,j} = 1$ if employee $j$ is assigned an Evening Shift (ES) on day $i$; otherwise $0$.
+- $SB_{i,j} = 1$ if employee $j$ is assigned a Shift Break (SB) on day $i$; otherwise $0$.
+- $LV_{i,j} = 1$ if employee $j$ is assigned Leave (LV) on day $i$; otherwise $0$.
+
+Night shifts are represented differently because a night shift is modeled as a four-day rotation rather than an independent daily assignment.
+
+- $NS_{n,j} = 1$ if employee $j$ is assigned to night-shift slot $n$; otherwise $0$.
+
+All decision variables are binary:
+
+$$
+MS_{i,j}, ES_{i,j}, SB_{i,j}, LV_{i,j}, NS_{n,j} \in \{0,1\}
+$$
+
+### 3. Night-Shift Representation
+
+Night shifts are modeled using a dedicated index rather than the daily index.
+
+Let:
+
+- $o$ be the night-shift offset.
+- $n$ be the night-shift slot.
+- $i$ be the corresponding daily index.
+
+The conversion from a daily index to a night-shift slot is:
+
+$$
+n(i) = \left\lfloor \frac{i-o}{4} \right\rfloor + 1
+$$
+
+Consequently, four consecutive daily indices map to the same night-shift variable.
+
+Assigning an employee to a night-shift slot therefore implicitly reserves that employee for the corresponding four-day night-shift rotation.
+
+### 4. Objective Functions
+
+The optimizer supports two independent objective functions, selected through the configuration parameter `mode`.
+
+Both objective functions are maximization problems.
+
+#### 4.1 Mode 0: Maximize Days Off
+
+The first objective maximizes the total number of Shift Break assignments across all employees and all days in the new scheduling horizon.
+
+$$
+\max Z_0 =
+\sum_{i \in D_{\text{new}}}
+\sum_{j \in E}
+SB_{i,j}
+$$
+
+Since every employee must be assigned exactly one status per day, maximizing Shift Break assignments is equivalent to minimizing the total number of working assignments, subject to all scheduling constraints.
+
+#### 4.2 Mode 1: Maximize Staffing on Working Days
+
+The second objective maximizes the number of employees assigned to Morning and Evening Shifts on days with a priority level greater than zero.
+
+$$
+\max Z_1 =
+\sum_{\substack{i \in D_{\text{new}} \\ p_i > 0}}
+\sum_{j \in E}
+\left( MS_{i,j} + ES_{i,j} \right)
+$$
+
+When night-shift relaxation is enabled, the objective also includes a weighted contribution from night-shift assignments:
+
+$$
+\max Z_1 =
+\sum_{\substack{i \in D_{\text{new}} \\ p_i > 0}}
+\sum_{j \in E}
+\left( MS_{i,j} + ES_{i,j} \right)
++
+\lambda
+\sum_{n \in N_{\text{new}}}
+\sum_{j \in E}
+NS_{n,j}
+$$
+
+Where:
+
+- $\lambda$ is the configurable night-shift multiplier (`night_multiplier`).
+- The additional term is included only when night-shift relaxation is enabled.
+
+
 
 _objective_function
 
