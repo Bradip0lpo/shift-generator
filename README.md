@@ -114,7 +114,6 @@ Where:
 - $E$ is the set of employees.
 - $N$ is the set of night-shift slots.
 - $D_{\text{new}}$ is the set of days for which a new schedule must be generated.
-- $E_{\text{senior}}$ is the set of employees considered sufficiently experienced, excluding the `noobs` least senior employees.
 
 ### 2. Decision Variables
 
@@ -131,7 +130,7 @@ For each employee $j$ and day $i$:
 All decision variables are binary:
 
 $$
-MS_{i,j}, ES_{i,j}, SB_{i,j}, LV_{i,j}, NS_{n,j} \in \{0,1\}
+MS_{i,j} \; , \; ES_{i,j} \; , \; SB_{i,j} \; , \; LV_{i,j} \; , \; NS_{n,j} \in \{0,1\}
 $$
 
 
@@ -179,10 +178,7 @@ $$
 NS_{n,j}
 $$
 
-Where:
-
-- $\lambda$ is the configurable night-shift multiplier (`night_multiplier`).
-- The additional term is included only when night-shift relaxation is enabled.
+Where $\lambda$ is the configurable night-shift multiplier (`night_multiplier`). This acts as a penalty for assigning a single employee to a night shift. In fact, this multiplier can be seen as a potentially available large amount of point obtainable by placing more than one employee on every night shift.
 
 
 ### 5. Constraints
@@ -196,11 +192,8 @@ The possible assignments are Morning Shift, Evening Shift, Night Shift, Shift Br
 $$
 MS_{i,j} + ES_{i,j} + NS_{n(i),j} + SB_{i,j} + LV_{i,j} = 1
 $$
-
-For every:
-
 $$
-i \in D_{\text{new}}, \quad j \in E
+\forall i \in D_{\text{new}} \; , \quad \forall j \in E
 $$
 
 #### Constraint 2: No Morning Shift After an Evening Shift
