@@ -241,16 +241,13 @@ This constraint encourages employees to receive days off in pairs.
 For an employee to have a Shift Break on day $i$, at least one adjacent day must also be a Shift Break or Leave.
 
 $$
-SB_{i,j} \leq
-SB_{i-1,j} + SB_{i+1,j}
-+ LV_{i-1,j} + LV_{i+1,j}
+SB_{i,j} \leq SB_{i-1,j} + SB_{i+1,j} + LV_{i-1,j} + LV_{i+1,j}
 $$
 
 An additional constraint limits consecutive Shift Break assignments:
 
 $$
-SB_{i,j} + SB_{i-1,j} + SB_{i+1,j} + SB_{i-2,j}
-\leq 3
+SB_{i,j} + SB_{i-1,j} + SB_{i+1,j} + SB_{i-2,j} \leq 3
 $$
 
 This prevents four consecutive Shift Break assignments.
@@ -318,25 +315,19 @@ Let $S_{NS}$ be the minimum spacing parameter (`night_skip`).
 The constraint is:
 
 $$
-\sum_{k=0}^{S_{NS}-1}
-NS_{n-k,j} \leq 1
+\sum_{k=0}^{S_{NS}-1} NS_{n-k,j} \leq 1
 $$
 
 For every employee and every applicable night-shift slot.
 
 This ensures that two night-shift rotations assigned to the same employee are sufficiently separated.
 
+
 #### Constraint 8: Days Off Around Night Shifts
 
 Night-shift assignments impose additional restrictions on the employee's schedule.
 
-For a night-shift slot $n$, define the corresponding daily index:
-
-$$
-q(n) = o + 4(n-1)
-$$
-
-The model uses this index to identify the days immediately before and after the night-shift rotation.
+Let $n^{-1}(n): N \rightarrow I$ be a mapping function that associates each night-shift slot $n \in N$ to the index $i \in I$ corresponding to the first day in the slot.
 
 ##### 8.1 Two Days Off Before a Night Shift
 
@@ -345,9 +336,7 @@ An employee assigned to a night-shift slot must have two days off immediately be
 Days off include Shift Break and Leave.
 
 $$
-SB_{q(n)-1,j} + SB_{q(n)-2,j}
-+ LV_{q(n)-1,j} + LV_{q(n)-2,j}
-\geq 2NS_{n,j}
+SB_{q(n)-1,j} + SB_{q(n)-2,j} + LV_{q(n)-1,j} + LV_{q(n)-2,j} \geq 2 * NS_{n,j}
 $$
 
 This constraint is applied when the two preceding days are within the modeled index range.
