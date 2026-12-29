@@ -336,7 +336,7 @@ An employee assigned to a night-shift slot must have two days off immediately be
 Days off include Shift Break and Leave.
 
 $$
-SB_{q(n)-1,j} + SB_{q(n)-2,j} + LV_{q(n)-1,j} + LV_{q(n)-2,j} \geq 2 * NS_{n,j}
+SB_{n^{-1}(n)-1,j} + SB_{n^{-1}(n)-2,j} + LV_{n^{-1}(n)-1,j} + LV_{n^{-1}(n)-2,j} \geq 2 * NS_{n,j}
 $$
 
 This constraint is applied when the two preceding days are within the modeled index range.
@@ -346,7 +346,7 @@ This constraint is applied when the two preceding days are within the modeled in
 The employee cannot be assigned Leave on the day immediately following the four-day night-shift rotation.
 
 $$
-NS_{n,j} + LV_{q(n)+4,j} \leq 1
+NS_{n,j} + LV_{n^{-1}(n)+4,j} \leq 1
 $$
 
 ##### 8.3 No Morning or Evening Shifts Immediately After a Night Shift
@@ -356,14 +356,12 @@ For the three days following the four-day night-shift rotation, the employee can
 $$
 NS_{n,j} + MS_{k,j} + ES_{k,j} \leq 1
 $$
-
-For:
-
 $$
-k \in \{q(n)+4, q(n)+5, q(n)+6\}
+\forall k \in \{n^{-1}(n)+4, n^{-1}(n)+5, n^{-1}(n)+6\}
 $$
 
 These constraints ensure that employees receive an appropriate recovery period following a night-shift rotation.
+
 
 #### Constraint 9: Historical Shift Preservation
 
@@ -641,61 +639,6 @@ The two implementations are mutually exclusive. The selected implementation depe
 - `ms_cap = 1`: Static cap.
 - `ms_cap = 2`: Proportional cap.
 - Other values: No Morning Shift cap is applied.
-
-### 6. Model Configuration and Conditional Constraints
-
-Some constraints are activated or modified according to the optimizer configuration.
-
-| Configuration | Behavior |
-|---|---|
-| `mode = 0` | Maximize Shift Break assignments. |
-| `mode = 1` | Maximize staffing on working days. |
-| `relax_nights = True` | Relax minimum night staffing and disable the requirement that every available employee receives a night shift. |
-| `ms_cap = 1` | Enable the static Morning Shift cap. |
-| `ms_cap = 2` | Enable the proportional Morning Shift cap. |
-| `ms_cap = 0` | Disable Morning Shift caps. |
-
-The following constraints are currently disabled in the model:
-
-- Constraint 4: Days-Off Bounds.
-- Constraint 5.5.1: Original Consecutive Days Off implementation.
-- Constraint 14.1 or 14.2: Only one of these alternatives can be active, depending on configuration.
-
-### 7. Problem Classification
-
-The complete optimization problem is a Binary Linear Programming (BLP) problem.
-
-It can be expressed in the following general form:
-
-$$
-\max Z
-$$
-
-Subject to:
-
-$$
-A x \leq b
-$$
-
-$$
-C x = d
-$$
-
-$$
-x \in \{0,1\}^{m}
-$$
-
-Where:
-
-- $x$ is the vector containing all binary decision variables.
-- $A$ and $C$ are coefficient matrices representing the inequality and equality constraints.
-- $b$ and $d$ are the corresponding constraint bounds.
-- $m$ is the total number of decision variables.
-- $Z$ is the selected objective function.
-
-All objective functions and constraints are linear in the decision variables.
-
-The resulting model is solved using the CBC Mixed Integer Linear Programming solver through PuLP.
 
 
 
