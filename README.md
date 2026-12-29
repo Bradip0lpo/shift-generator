@@ -357,7 +357,7 @@ $$
 NS_{n,j} + MS_{k,j} + ES_{k,j} \leq 1
 $$
 $$
-\forall k \in \{n^{-1}(n)+4, n^{-1}(n)+5, n^{-1}(n)+6\}
+\forall k \in \{ n^{-1}(n)+4, n^{-1}(n)+5, n^{-1}(n)+6 \}
 $$
 
 These constraints ensure that employees receive an appropriate recovery period following a night-shift rotation.
@@ -367,48 +367,6 @@ These constraints ensure that employees receive an appropriate recovery period f
 
 Historical assignments are fixed and cannot be changed by the optimizer.
 
-Let:
-
-- $H_{i,j}$ represent the historical assignment of employee $j$ on day $i$.
-- $X_H[i,j]$ represent the decision variable corresponding to that assignment.
-
-For each non-empty historical assignment:
-
-$$
-X_H[i,j] = 1
-$$
-
-More explicitly:
-
-$$
-H_{i,j} = MS \Rightarrow MS_{i,j} = 1
-$$
-
-$$
-H_{i,j} = ES \Rightarrow ES_{i,j} = 1
-$$
-
-$$
-H_{i,j} = SB \Rightarrow SB_{i,j} = 1
-$$
-
-$$
-H_{i,j} = LV \Rightarrow LV_{i,j} = 1
-$$
-
-$$
-H_{i,j} = NS \Rightarrow NS_{n(i),j} = 1
-$$
-
-The implementation aggregates all historical assignments into a single equality constraint:
-
-$$
-\sum_{(i,j)\in H} X_H[i,j] = |H|
-$$
-
-Where $|H|$ is the number of non-empty historical assignments.
-
-Because all variables are binary, this equality forces every historical assignment to be preserved.
 
 #### Constraint 10: Employee Requests and Availability
 
@@ -430,85 +388,55 @@ $$
 
 ##### 10.2 Shift Break Request
 
-If an employee requests a Shift Break:
-
-$$
-C_{i,j} = SB
-$$
+If an employee requests a Shift Break: $C_{i,j} = SB$
 
 Then the employee cannot be assigned a working shift:
 
 $$
-MS_{i,j} + ES_{i,j} + NS_{n(i),j} = 0
+LV_{i,j} + MS_{i,j} + ES_{i,j} + NS_{n(i),j} = 0
 $$
 
 ##### 10.3 Morning Shift Request
 
-If an employee requests a Morning Shift:
+If an employee requests a Morning Shift: $C_{i,j} = MS$
+
+Then Leave, Evening and Night Shifts are forbidden (note that Shift Break is still available):
 
 $$
-C_{i,j} = MS
-$$
-
-Then Evening and Night Shifts are forbidden:
-
-$$
-ES_{i,j} + NS_{n(i),j} = 0
+LV_{i,j} + ES_{i,j} + NS_{n(i),j} = 0
 $$
 
 ##### 10.4 Evening Shift Request
 
-If an employee requests an Evening Shift:
+If an employee requests an Evening Shift: $C_{i,j} = ES$
+
+Then Leave, Morning and Night Shifts are forbidden (note that Shift Break is still available):
 
 $$
-C_{i,j} = ES
+LV_{i,j} + MS_{i,j} + NS_{n(i),j} = 0
 $$
 
-Then Morning and Night Shifts are forbidden:
+##### 10.5 Night Shift Request
 
-$$
-MS_{i,j} + NS_{n(i),j} = 0
-$$
+If an employee requests a Night Shift: $C_{i,j} = NS$
 
-##### 10.5 Leave Request
-
-If an employee requests Leave:
-
-$$
-C_{i,j} = LV
-$$
-
-Then the employee must be assigned Leave:
-
-$$
-LV_{i,j} = 1
-$$
-
-Working shifts are forbidden:
-
-$$
-MS_{i,j} + ES_{i,j} + NS_{n(i),j} = 0
-$$
-
-Additionally, if the previous day is not a Night Shift, a Shift Break is forbidden:
-
-$$
-SB_{i,j} = 0
-$$
-
-This additional condition prevents a Leave request from being interpreted as an ordinary day off.
-
-##### 10.6 Explicit Night Shift Assignments
-
-Night shifts are also fixed when explicitly present in the Canvas.
-
-For every night-shift assignment in the Canvas:
+Then the employee must be assigned a Night Shift:
 
 $$
 NS_{n(i),j} = 1
 $$
 
-The night-shift assignments are aggregated into an equality constraint to ensure that all explicitly specified night shifts are preserved.
+
+##### 10.6 Leave Request
+
+If an employee requests Leave: $C_{i,j} = LV$
+
+Leave is enforced by preventing everything else:
+
+$$
+SB_{i,j} + MS_{i,j} + ES_{i,j} + NS_{n(i),j} = 0
+$$
+
 
 #### Constraint 11: Morning and Evening Shift Balance
 
