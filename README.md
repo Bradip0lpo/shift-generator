@@ -443,12 +443,11 @@ $$
 The number of employees assigned to Morning Shifts must be greater than or equal to the number assigned to Evening Shifts on every day.
 
 $$
-\sum_{j \in E} ES_{i,j}
-\leq
-\sum_{j \in E} MS_{i,j}
+\sum_{j \in E} ES_{i,j} \leq \sum_{j \in E} MS_{i,j} \qquad \forall i \in D_{\text{new}}
 $$
 
 This ensures that Evening Shift staffing never exceeds Morning Shift staffing.
+
 
 #### Constraint 12: Avoid Shifts Composed Exclusively of New Employees
 
@@ -456,68 +455,35 @@ Every shift must include at least one sufficiently experienced employee.
 
 Let $E_{\text{senior}}$ be the set of employees excluding the `noobs` least senior employees.
 
-For Morning Shifts:
-
 $$
-\sum_{j \in E_{\text{senior}}} MS_{i,j} \geq 1
-$$
-
-For Evening Shifts:
-
-$$
-\sum_{j \in E_{\text{senior}}} ES_{i,j} \geq 1
-$$
-
-For Night Shifts:
-
-$$
+\begin(cases)
+\sum_{j \in E_{\text{senior}}} MS_{i,j} \geq 1 \\
+\sum_{j \in E_{\text{senior}}} ES_{i,j} \geq 1 \\
 \sum_{j \in E_{\text{senior}}} NS_{n,j} \geq 1
+\end(cases)
 $$
 
 These constraints ensure that no shift is staffed exclusively by newly hired employees.
 
 The seniority ordering is determined by the employee column order in the Canvas.
 
+
 #### Constraint 13: At Least One Night Shift per Available Employee
 
 When night-shift relaxation is disabled, every employee considered available for night shifts must receive at least one night-shift assignment.
 
-Let:
-
-- $A_j = 1$ if employee $j$ is considered available for night shifts; otherwise $0$.
-- $N_{\text{eligible}}$ be the set of night-shift slots considered by the optimizer.
-
-For every employee with $A_j=1$:
-
-$$
-\sum_{n \in N_{\text{eligible}}} NS_{n,j} \geq 1
-$$
-
-Employees considered unavailable for night shifts are excluded from this requirement.
-
-The set of eligible employees and night-shift slots is determined during preprocessing.
-
-This constraint is disabled when night-shift relaxation is enabled.
 
 #### Constraint 14: Morning Shift Distribution Caps
 
 These constraints aim to reduce disparities in the number of Morning Shifts assigned to employees.
 
-They apply only to employees whose Canvas contains a proportion of predefined assignments below the configured threshold.
+They apply only to employees whose Canvas contains a proportion of predefined assignments below a configured threshold.
 
-Let:
+The two implementations are mutually exclusive. The selected implementation depends on the configuration parameter `ms_cap`:
 
-- $F_j$ be the number of non-empty Canvas cells for employee $j$.
-- $H$ be the number of days in the scheduling horizon.
-- $\tau$ be the configured `ms_cap_skip` threshold.
-
-An employee is subject to the Morning Shift cap only if:
-
-$$
-\frac{F_j}{H} < \tau
-$$
-
-Two alternative implementations are available.
+- `ms_cap = 1`: Static cap.
+- `ms_cap = 2`: Proportional cap.
+- Other values: No Morning Shift cap is applied.
 
 ##### 14.1 Static Morning Shift Cap
 
@@ -531,21 +497,13 @@ Let:
 The maximum number of Morning Shifts allowed per employee is:
 
 $$
-C_{MS} =
-\left\lfloor
-\frac{
-\sum_{i \in D_{\text{new}}} U_{MS}[p_i]
-}{
-|E|
-}
-\right\rfloor
+C_{MS} = \left\lfloor \frac{\sum_{i \in D_{\text{new}}} U_{MS}[p_i]}{|E|}\right\rfloor
 $$
 
 For every employee satisfying the eligibility condition:
 
 $$
-\sum_{i \in D_{\text{new}}} MS_{i,j}
-\leq C_{MS}
+\sum_{i \in D_{\text{new}}} MS_{i,j} \leq C_{MS}
 $$
 
 This constraint establishes a uniform upper bound on the number of Morning Shifts assigned to each eligible employee.
@@ -555,18 +513,10 @@ This constraint establishes a uniform upper bound on the number of Morning Shift
 The proportional implementation limits the number of Morning Shifts relative to the number of Evening Shifts assigned to each eligible employee.
 
 $$
-\sum_{i \in D_{\text{new}}} MS_{i,j}
-\leq
-2 \sum_{i \in D_{\text{new}}} ES_{i,j}
+\sum_{i \in D_{\text{new}}} MS_{i,j} \leq 2 \sum_{i \in D_{\text{new}}} ES_{i,j}
 $$
 
 This ensures that an employee cannot receive more than twice as many Morning Shifts as Evening Shifts.
-
-The two implementations are mutually exclusive. The selected implementation depends on the configuration parameter `ms_cap`:
-
-- `ms_cap = 1`: Static cap.
-- `ms_cap = 2`: Proportional cap.
-- Other values: No Morning Shift cap is applied.
 
 
 
